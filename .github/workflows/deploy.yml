@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release channel (release, rc, alpha, nightly, dev) or exact version (e.g. 1.0.1). Warning: dev builds from openRin/sdk + openRin/Rin main source and may be unstable."
+        description: "Release channel (release, nightly, dev) or exact version (e.g. 1.2.0). Legacy 'rc'/'alpha' map to 'release'. Warning: dev builds from openRin/sdk + openRin/Rin main source and may be unstable."
         type: string
         required: false
   # Uncomment to auto-upgrade on a weekly schedule (Mondays at 02:00 UTC):
@@ -16,6 +16,9 @@ on:
 concurrency:
   group: deploy-rin-blog
   cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
@@ -46,7 +49,13 @@ jobs:
               NPM_SPEC="latest"
               INSTALL_MODE="npm"
               ;;
-            "rc"|"alpha"|"nightly")
+            "rc"|"alpha")
+              echo "::notice::Channel '${RAW}' has been merged into 'release'; resolving to 'release' (latest)."
+              RIN_VERSION="release"
+              NPM_SPEC="latest"
+              INSTALL_MODE="npm"
+              ;;
+            "nightly")
               RIN_VERSION="${RAW}"
               NPM_SPEC="${RAW}"
               INSTALL_MODE="npm"
@@ -58,7 +67,7 @@ jobs:
               echo "::warning::RIN_VERSION=dev builds directly from openRin/sdk@main and openRin/Rin@main source (not published to npm). The dev channel may contain breaking or unstable changes — back up your D1 database before deploying and avoid using dev in production."
               ;;
             "beta")
-              echo "::error::Channel 'beta' has been removed. Use one of the supported channels (release, rc, alpha, nightly, dev) — e.g. 'rc' for release candidates — or an exact semver version (e.g. 1.0.1)."
+              echo "::error::Channel 'beta' has been removed. Use one of the supported channels (release, nightly, dev) or an exact semver version (e.g. 1.2.0)."
               exit 1
               ;;
             *)
@@ -93,6 +102,7 @@ jobs:
           echo "Installed @openrin/preset-blog@${INSTALLED}"
 
       - name: Build & Install @openrin/preset-blog from openRin/sdk + openRin/Rin main
+        id: source_build
         if: steps.resolve.outputs.install_mode == 'source'
         run: |
           set -euo pipefail
@@ -106,6 +116,7 @@ jobs:
           git clone --depth 1 --branch main https://github.com/openRin/Rin.git "${RIN_SRC}"
           SDK_SHA="$(git -C "${SDK_SRC}" rev-parse --short HEAD)"
           RIN_SHA="$(git -C "${RIN_SRC}" rev-parse --short HEAD)"
+          echo "rin_sha=${RIN_SHA}" >> "$GITHUB_OUTPUT"
           echo "Building all @openrin/* packages from openRin/sdk@main (${SDK_SHA}) + openRin/Rin@main (${RIN_SHA})..."
 
           (
@@ -220,6 +231,7 @@ jobs:
         if: github.repository == 'openRin/rin-template' || steps.check_secrets.outputs.configured != 'true'
         env:
           RIN_VERSION: ${{ steps.resolve.outputs.rin_version }}
+          RIN_COMMIT_SHA: ${{ steps.source_build.outputs.rin_sha }}
           RIN_PLUGINS: ${{ vars.RIN_PLUGINS }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -233,6 +245,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           RIN_VERSION: ${{ steps.resolve.outputs.rin_version }}
+          RIN_COMMIT_SHA: ${{ steps.source_build.outputs.rin_sha }}
           RIN_PLUGINS: ${{ vars.RIN_PLUGINS }}
           WORKER_NAME: ${{ vars.WORKER_NAME }}
           DB_NAME: ${{ vars.DB_NAME }}
