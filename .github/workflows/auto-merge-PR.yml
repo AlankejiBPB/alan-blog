@@ -14,7 +14,7 @@ jobs:
     # 仅针对仓库所有者（即你的 PAT）创建的 PR 生效，避免误合并其他外部 PR
     if: github.event.pull_request.user.login == github.repository_owner
     steps:
-      - name: Approve and Auto-Merge
+      - name: Merge PR
         env:
           # 使用默认 GITHUB_TOKEN，与创建 PR 的 PAT 身份错开
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
