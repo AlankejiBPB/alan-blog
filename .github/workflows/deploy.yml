@@ -10,8 +10,8 @@ on:
         type: string
         required: false
   # Uncomment to auto-upgrade on a weekly schedule (Mondays at 02:00 UTC):
-  schedule:
-   - cron: "0 2 * * 1"
+  # schedule:
+  #   - cron: "0 2 * * 1"
 
 concurrency:
   group: deploy-rin-blog
